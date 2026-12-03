@@ -1,17 +1,10 @@
-// ============================================================
-// main.cu —— 四条算子阶梯的统一入口：编译 / 计时 / 对拍
+// main.cu —— 四条算子阶梯的统一入口：计时 / 对拍 / cuBLAS 标尺
 //
 // 编译：nvcc -O3 -std=c++17 -arch=sm_89 main.cu -o ladder -lcublas
 // 运行：./ladder [vecadd | transpose | reduce | gemm | all]
 //
-// 文件名序号（01/02/03…）就是每条阶梯的打开顺序。
-// GEMM 公开 01-06 六级（终点 43.0 TFLOPS = cuBLAS 的 81%），
-// 之后的路线（warp tiling / cp.async 双缓冲 / swizzle）见 README。
-//
-// 尺寸约束：GEMM 的 M/N/K 取 128 的倍数，N、K 需 4 的倍数
-// （float4 对齐）；transpose 尺寸是 32 的倍数。
-// 边界 tile 的掩码处理未做——已知待改进项，先保证阶梯主线清晰。
-// ============================================================
+// 尺寸约束：GEMM 的 M/N/K 取 128 的倍数，N、K 需 4 的倍数（float4 对齐）；
+// transpose 尺寸是 32 的倍数。边界 tile 的掩码处理未做。
 #include <cublas_v2.h>
 #include <cstdio>
 #include <cstdlib>
@@ -20,24 +13,24 @@
 
 #include "common.cuh"
 // vecadd 阶梯
-#include "01_vecadd_naive.cuh"
-#include "02_vecadd_float4.cuh"
+#include "vecadd/01_vecadd_naive.cuh"
+#include "vecadd/02_vecadd_float4.cuh"
 // transpose 阶梯
-#include "01_transpose_naive.cuh"
-#include "02_transpose_smem.cuh"
-#include "03_transpose_pad.cuh"
+#include "transpose/01_transpose_naive.cuh"
+#include "transpose/02_transpose_smem.cuh"
+#include "transpose/03_transpose_pad.cuh"
 // reduce 阶梯
-#include "01_reduce_naive.cuh"
-#include "02_reduce_interleave.cuh"
-#include "03_reduce_coarsen.cuh"
-#include "04_reduce_warp.cuh"
-// GEMM 阶梯（01-06 公开六级，终点 81% cuBLAS）
-#include "01_gemm_naive.cuh"
-#include "02_gemm_coalesce.cuh"
-#include "03_gemm_smem.cuh"
-#include "04_gemm_block1d.cuh"
-#include "05_gemm_block2d.cuh"
-#include "06_gemm_float4.cuh"
+#include "reduce/01_reduce_naive.cuh"
+#include "reduce/02_reduce_interleave.cuh"
+#include "reduce/03_reduce_coarsen.cuh"
+#include "reduce/04_reduce_warp.cuh"
+// GEMM 阶梯
+#include "gemm/01_gemm_naive.cuh"
+#include "gemm/02_gemm_coalesce.cuh"
+#include "gemm/03_gemm_smem.cuh"
+#include "gemm/04_gemm_block1d.cuh"
+#include "gemm/05_gemm_block2d.cuh"
+#include "gemm/06_gemm_float4.cuh"
 
 float *rand_f(size_t n, float lo = -1.0f, float hi = 1.0f) {
   float *h = (float *)malloc(n * sizeof(float));
